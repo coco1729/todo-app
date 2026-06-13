@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>MY TODO</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif; background: #F5F3FF; min-height: 100vh; padding-bottom: 40px; }
+
+  /* ── Header ── */
+  .header { background: linear-gradient(135deg, #7F77DD 0%, #D4537E 100%); padding: 52px 20px 28px; color: #fff; }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .header h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .header-date { font-size: 13px; opacity: 0.85; }
+  .stats-row { display: flex; gap: 12px; margin-top: 16px; }
+  .stat-pill { background: rgba(255,255,255,0.22); border-radius: 20px; padding: 6px 16px; font-size: 13px; color: #fff; }
+  .stat-pill strong { font-size: 17px; display: block; font-weight: 700; }
+
+  /* ── FAB (Add button) ── */
+  .fab { position: fixed; bottom: 28px; right: 20px; width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(135deg, #7F77DD, #D4537E); border: none; color: #fff; font-size: 30px; cursor: pointer; box-shadow: 0 4px 20px rgba(127,119,221,0.45); display: flex; align-items: center; justify-content: center; z-index: 100; transition: transform 0.15s; }
+  .fab:active { transform: scale(0.93); }
+
+  /* ── Filter tabs ── */
+  .filter-wrap { padding: 16px 20px 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .filter-wrap::-webkit-scrollbar { display: none; }
+  .ftab { padding: 7px 18px; border-radius: 20px; border: 1.5px solid #D0CBFF; background: #fff; color: #7F77DD; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+  .ftab.active { background: #7F77DD; color: #fff; border-color: #7F77DD; }
+
+  /* ── Todo list ── */
+  .list { padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; }
+
+  .todo-card { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.07); display: flex; }
+  .color-bar { width: 7px; flex-shrink: 0; }
+  .card-body { flex: 1; padding: 14px 14px 14px 16px; min-width: 0; }
+  .card-top { display: flex; align-items: flex-start; gap: 10px; }
+  .check-btn { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid; cursor: pointer; background: transparent; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; font-size: 14px; transition: all 0.18s; }
+  .check-btn svg { display: none; }
+  .check-btn.checked svg { display: block; }
+  .card-main { flex: 1; min-width: 0; }
+  .card-date { font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+  .card-text { font-size: 16px; font-weight: 600; color: #1a1a2e; word-break: break-all; line-height: 1.4; }
+  .card-memo { font-size: 13px; color: #888; margin-top: 5px; word-break: break-all; line-height: 1.5; }
+  .card-actions { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
+  .icon-btn { background: none; border: none; cursor: pointer; padding: 4px; color: #ccc; font-size: 18px; display: flex; align-items: center; }
+  .todo-card.done .card-text { text-decoration: line-through; color: #bbb; }
+  .todo-card.done .card-memo { color: #ccc; }
+
+  /* ── Empty state ── */
+  .empty { text-align: center; padding: 60px 20px; color: #bbb; }
+  .empty-icon { font-size: 52px; margin-bottom: 12px; }
+  .empty p { font-size: 15px; }
+
+  /* ── Modal overlay ── */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; display: flex; align-items: flex-end; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: #fff; border-radius: 28px 28px 0 0; padding: 0 20px 48px; width: 100%; max-height: 92vh; overflow-y: auto; transform: translateY(30px); transition: transform 0.25s; }
+  .overlay.open .modal { transform: translateY(0); }
+  .modal-handle { width: 44px; height: 5px; background: #e0e0e0; border-radius: 3px; margin: 14px auto 20px; }
+  .modal-title { font-size: 18px; font-weight: 700; color: #1a1a2e; margin-bottom: 20px; text-align: center; }
+
+  /* ── Form fields ── */
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; font-weight: 700; color: #888; letter-spacing: 0.5px; margin-bottom: 6px; text-transform: uppercase; }
+  .field input, .field textarea { width: 100%; padding: 13px 16px; border-radius: 14px; border: 1.5px solid #e8e8f0; font-size: 16px; font-family: inherit; color: #1a1a2e; background: #FAFAFE; }
+  .field input:focus, .field textarea:focus { outline: none; border-color: #7F77DD; }
+  .field textarea { resize: none; min-height: 90px; line-height: 1.5; }
+
+  /* ── Color selector ── */
+  .color-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .c-option { width: 34px; height: 34px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: transform 0.12s, border-color 0.12s; }
+  .c-option.sel { border-color: #1a1a2e; transform: scale(1.15); }
+
+  /* ── Submit button ── */
+  .submit-btn { width: 100%; padding: 16px; border-radius: 16px; border: none; background: linear-gradient(135deg, #7F77DD 0%, #D4537E 100%); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; margin-top: 8px; transition: opacity 0.15s; }
+  .submit-btn:active { opacity: 0.85; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <h1>✅ MY TODO</h1>
+  </div>
+  <div class="header-date" id="hdate"></div>
+  <div class="stats-row">
+    <div class="stat-pill"><strong id="s-total">0</strong>すべて</div>
+    <div class="stat-pill"><strong id="s-left">0</strong>未完了</div>
+    <div class="stat-pill"><strong id="s-done">0</strong>完了 🎉</div>
+  </div>
+</div>
+
+<div class="filter-wrap">
+  <button class="ftab active" data-f="all">すべて</button>
+  <button class="ftab" data-f="active">未完了</button>
+  <button class="ftab" data-f="done">完了</button>
+</div>
+
+<div class="list" id="list"></div>
+
+<button class="fab" id="fab-btn" aria-label="タスクを追加">＋</button>
+
+<!-- Add Modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title">タスクを追加</div>
+
+    <div class="field">
+      <label>📅 日付</label>
+      <input type="date" id="f-date">
+    </div>
+    <div class="field">
+      <label>📝 内容</label>
+      <input type="text" id="f-text" placeholder="タスクの内容を入力" maxlength="60">
+    </div>
+    <div class="field">
+      <label>💬 メモ</label>
+      <textarea id="f-memo" placeholder="メモや補足など（任意）" maxlength="200"></textarea>
+    </div>
+    <div class="field">
+      <label>🎨 カラー</label>
+      <div class="color-row" id="color-row">
+        <div class="c-option sel" data-c="#7F77DD" style="background:#7F77DD"></div>
+        <div class="c-option" data-c="#D4537E" style="background:#D4537E"></div>
+        <div class="c-option" data-c="#1D9E75" style="background:#1D9E75"></div>
+        <div class="c-option" data-c="#378ADD" style="background:#378ADD"></div>
+        <div class="c-option" data-c="#D85A30" style="background:#D85A30"></div>
+        <div class="c-option" data-c="#BA7517" style="background:#BA7517"></div>
+      </div>
+    </div>
+
+    <button class="submit-btn" id="submit-btn">追加する</button>
+  </div>
+</div>
+
+<script>
+  let todos = JSON.parse(localStorage.getItem('mytodo_v2') || '[]');
+  let filter = 'all';
+  let editId = null;
+  let pickedColor = '#7F77DD';
+
+  const colorMap = {
+    '#7F77DD': { bar: '#7F77DD', light: '#EEEDFE', text: '#534AB7' },
+    '#D4537E': { bar: '#D4537E', light: '#FBEAF0', text: '#993556' },
+    '#1D9E75': { bar: '#1D9E75', light: '#E1F5EE', text: '#0F6E56' },
+    '#378ADD': { bar: '#378ADD', light: '#E6F1FB', text: '#185FA5' },
+    '#D85A30': { bar: '#D85A30', light: '#FAECE7', text: '#993C1D' },
+    '#BA7517': { bar: '#BA7517', light: '#FAEEDA', text: '#854F0B' },
+  };
+
+  function save() { try { localStorage.setItem('mytodo_v2', JSON.stringify(todos)); } catch(e){} }
+
+  function fmtDate(s) {
+    if (!s) return '';
+    const [y,m,d] = s.split('-');
+    return y + '年' + m + '月' + d + '日';
+  }
+
+  function render() {
+    const filtered = todos.filter(t => filter === 'all' ? true : filter === 'done' ? t.done : !t.done);
+    const list = document.getElementById('list');
+    if (filtered.length === 0) {
+      list.innerHTML = `<div class="empty"><div class="empty-icon">🌈</div><p>タスクがありません</p></div>`;
+    } else {
+      list.innerHTML = filtered.map(t => {
+        const cm = colorMap[t.color] || colorMap['#7F77DD'];
+        return `<div class="todo-card ${t.done ? 'done' : ''}" data-id="${t.id}">
+          <div class="color-bar" style="background:${cm.bar}"></div>
+          <div class="card-body">
+            <div class="card-top">
+              <button class="check-btn ${t.done ? 'checked' : ''}" style="border-color:${cm.bar};${t.done ? 'background:'+cm.bar : ''}" data-check="${t.id}" aria-label="完了切替">
+                <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><polyline points="1.5,5 4.5,8.5 10.5,1.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="card-main">
+                ${t.date ? `<div class="card-date" style="color:${cm.text}">📅 ${fmtDate(t.date)}</div>` : ''}
+                <div class="card-text">${t.text}</div>
+                ${t.memo ? `<div class="card-memo">💬 ${t.memo}</div>` : ''}
+              </div>
+              <div class="card-actions">
+                <button class="icon-btn" data-edit="${t.id}" aria-label="編集" style="color:${cm.bar}">✏️</button>
+                <button class="icon-btn" data-del="${t.id}" aria-label="削除">🗑️</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    const total = todos.length, done = todos.filter(t=>t.done).length;
+    document.getElementById('s-total').textContent = total;
+    document.getElementById('s-done').textContent = done;
+    document.getElementById('s-left').textContent = total - done;
+  }
+
+  document.getElementById('list').addEventListener('click', e => {
+    const check = e.target.closest('[data-check]');
+    const del   = e.target.closest('[data-del]');
+    const edit  = e.target.closest('[data-edit]');
+    if (check) {
+      const id = +check.dataset.check;
+      todos = todos.map(t => t.id===id ? {...t, done:!t.done} : t);
+      save(); render();
+    } else if (del) {
+      if (confirm('このタスクを削除しますか？')) {
+        todos = todos.filter(t => t.id !== +del.dataset.del);
+        save(); render();
+      }
+    } else if (edit) {
+      const t = todos.find(t => t.id === +edit.dataset.edit);
+      if (!t) return;
+      editId = t.id;
+      document.getElementById('f-date').value  = t.date  || '';
+      document.getElementById('f-text').value  = t.text  || '';
+      document.getElementById('f-memo').value  = t.memo  || '';
+      pickedColor = t.color || '#7F77DD';
+      document.querySelectorAll('.c-option').forEach(el => {
+        el.classList.toggle('sel', el.dataset.c === pickedColor);
+      });
+      document.getElementById('modal-title').textContent = 'タスクを編集';
+      document.getElementById('submit-btn').textContent = '保存する';
+      document.getElementById('overlay').classList.add('open');
+    }
+  });
+
+  document.getElementById('fab-btn').onclick = () => {
+    editId = null;
+    document.getElementById('f-date').value  = new Date().toISOString().slice(0,10);
+    document.getElementById('f-text').value  = '';
+    document.getElementById('f-memo').value  = '';
+    pickedColor = '#7F77DD';
+    document.querySelectorAll('.c-option').forEach(el => el.classList.toggle('sel', el.dataset.c==='#7F77DD'));
+    document.getElementById('modal-title').textContent = 'タスクを追加';
+    document.getElementById('submit-btn').textContent = '追加する';
+    document.getElementById('overlay').classList.add('open');
+  };
+
+  document.getElementById('overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('overlay')) document.getElementById('overlay').classList.remove('open');
+  });
+
+  document.getElementById('color-row').addEventListener('click', e => {
+    const dot = e.target.closest('.c-option');
+    if (!dot) return;
+    pickedColor = dot.dataset.c;
+    document.querySelectorAll('.c-option').forEach(el => el.classList.toggle('sel', el.dataset.c===pickedColor));
+  });
+
+  document.getElementById('submit-btn').onclick = () => {
+    const text = document.getElementById('f-text').value.trim();
+    if (!text) { document.getElementById('f-text').focus(); return; }
+    const entry = {
+      id:    editId || Date.now(),
+      date:  document.getElementById('f-date').value,
+      text,
+      memo:  document.getElementById('f-memo').value.trim(),
+      color: pickedColor,
+      done:  editId ? (todos.find(t=>t.id===editId)||{}).done||false : false,
+    };
+    if (editId) {
+      todos = todos.map(t => t.id===editId ? entry : t);
+    } else {
+      todos.unshift(entry);
+    }
+    save(); render();
+    document.getElementById('overlay').classList.remove('open');
+  };
+
+  document.querySelectorAll('.ftab').forEach(btn => {
+    btn.onclick = () => {
+      filter = btn.dataset.f;
+      document.querySelectorAll('.ftab').forEach(b => b.classList.toggle('active', b===btn));
+      render();
+    };
+  });
+
+  const d = new Date();
+  document.getElementById('hdate').textContent = d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日（'+'日月火水木金土'[d.getDay()]+'）';
+
+  render();
+</script>
+</body>
+</html>
